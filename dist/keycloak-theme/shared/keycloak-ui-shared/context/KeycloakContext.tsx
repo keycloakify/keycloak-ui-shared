@@ -63,6 +63,7 @@ export const KeycloakProvider = <T extends BaseEnvironment>({
       url: environment.serverBaseUrl,
       realm: environment.realm,
       clientId: environment.clientId,
+      sessionRestorationMethod: import.meta.env.DEV ? "foreground redirect" : "auto",
     });
 
     
@@ -85,7 +86,7 @@ export const KeycloakProvider = <T extends BaseEnvironment>({
       keycloak.init({
         onLoad: "login-required",
         pkceMethod: "S256",
-        
+        dpopConfig: { mode: "auto" },
         scope: environment.scope,
       });
 

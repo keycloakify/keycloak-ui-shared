@@ -119,6 +119,11 @@ import { isAmong } from "tsafe/isAmong";
                 return;
             }
 
+            if (fileRelativePath === pathJoin("utils", "stripForeignAuthResponse.ts")) {
+                // NOTE: Only used in KeycloakContext.tsx, where we remove it. See below.
+                return;
+            }
+
             let modifiedSourceCode = (await readFile()).toString("utf8");
 
             for (const name of PATTERNFLY_MODULES) {
@@ -155,9 +160,51 @@ import { isAmong } from "tsafe/isAmong";
                 assert(modifiedSourceCode !== before);
                 before = modifiedSourceCode;
 
-                modifiedSourceCode = modifiedSourceCode.replace(`responseMode: "query",`, ``);
+                // NOTE: The mode must match the one provided to `DPoP()` in the `oidcEarlyInit()`
+                // call of the KcPage.tsx of keycloak-account-ui and keycloak-admin-ui,
+                // otherwise `keycloak.init()` throws.
+                modifiedSourceCode = modifiedSourceCode.replace(
+                    `responseMode: "query",`,
+                    `dpopConfig: { mode: "auto" },`
+                );
 
                 assert(modifiedSourceCode !== before);
+                before = modifiedSourceCode;
+
+                // NOTE: Up to oidc-spa v10 this was a parameter of oidcEarlyInit(), in KcPage.tsx.
+                modifiedSourceCode = modifiedSourceCode.replace(
+                    `      clientId: environment.clientId,\n`,
+                    [
+                        `      clientId: environment.clientId,`,
+                        `      sessionRestorationMethod: import.meta.env.DEV ? "foreground redirect" : "auto",`,
+                        ``
+                    ].join("\n")
+                );
+
+                assert(modifiedSourceCode !== before);
+
+                // NOTE: Authorization responses that aren't for us are handled by oidcEarlyInit().
+                for (const search of [
+                    `import { stripForeignAuthResponse } from "../utils/stripForeignAuthResponse";\n`,
+                    [
+                        `    // Discard an authorization response that was not requested by this application before the`,
+                        `    // adapter reads the current URL, so that it cannot end up in the \`redirect_uri\` of the login`,
+                        `    // we are about to start.`,
+                        `    const cleanedUrl = stripForeignAuthResponse(window.location.href);`,
+                        ``,
+                        `    if (cleanedUrl) {`,
+                        `      window.history.replaceState(window.history.state, "", cleanedUrl);`,
+                        `    }`,
+                        ``,
+                        ``
+                    ].join("\n")
+                ]) {
+                    before = modifiedSourceCode;
+                    modifiedSourceCode = modifiedSourceCode.replace(search, "");
+                    assert(modifiedSourceCode !== before);
+                }
+
+                assert(!modifiedSourceCode.includes("stripForeignAuthResponse"));
             }
 
             if (fileRelativePath === pathJoin("masthead", "Masthead.tsx")) {
@@ -282,7 +329,7 @@ import { isAmong } from "tsafe/isAmong";
                     return typeNames.includes(name);
                 })
             ),
-            "oidc-spa": "~10.2.17"
+            "oidc-spa": "11.0.0-rc.26"
         };
     })();
 

@@ -1,111 +1,115 @@
 /* eslint-disable */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { AutoLogoutState } from "oidc-spa/client";
+import { Button, Modal, ModalVariant, Text, TextContent } from "./@patternfly/react-core";
 import { useEnvironment } from "./keycloak-ui-shared";
+import { getSessionExpirationWarningTranslations } from "./sessionExpirationWarningTranslations";
 
-let documentTitleStatus: { isOverridden: false } | { isOverridden: true; actualTitle: string } = {
-    isOverridden: false
-};
-
-export function SessionExpirationWarningOverlay(props: { warnUserSecondsBeforeAutoLogout: number }) {
-    const { warnUserSecondsBeforeAutoLogout } = props;
+export function SessionExpirationWarningOverlay(props: {
+    warnUserSecondsBeforeAutoLogout: number;
+    /**
+     * Where to redirect the user after they've been automatically logged out.
+     * It is called at the time of the logout, `window.location.href` is the page the user was on.
+     */
+    autoLogout_returnToUrl: () => string;
+}) {
+    const { warnUserSecondsBeforeAutoLogout, autoLogout_returnToUrl } = props;
 
     const { keycloak } = useEnvironment();
 
-    const [secondsLeft, setSecondsLeft] = useState<number | undefined>(undefined);
+    const { oidc } = keycloak;
+
+    if (!oidc.isUserLoggedIn) {
+        // We know the user is logged in because of keycloak.init({ onLoad: "login-required" })
+        throw new Error("assertion error");
+    }
+
+    const [autoLogoutState, setAutoLogoutState] = useState<AutoLogoutState>({
+        shouldDisplayWarning: false
+    });
 
     useEffect(() => {
-        const { oidc } = keycloak;
-
-        if (!oidc.isUserLoggedIn) {
-            // We know the user is logged in because of new Keycloak({ onLoad: "login-required" })
-            throw new Error("assertion error");
-        }
-
-        const { unsubscribeFromAutoLogoutCountdown } = oidc.subscribeToAutoLogoutCountdown(
-            ({ secondsLeft }) => {
-                if (secondsLeft === undefined) {
-                    // The use had become active again. Hide the overlay
-                    setSecondsLeft(undefined);
-                    return;
-                }
-
-                if (secondsLeft > warnUserSecondsBeforeAutoLogout) {
-                    // The session expires in a while still, do not display the overlay.
-                    setSecondsLeft(undefined);
-                    return;
-                }
-
-                setSecondsLeft(secondsLeft);
-            }
-        );
-
-        return () => {
-            unsubscribeFromAutoLogoutCountdown();
-        };
-    }, []);
+        oidc.setAutoLogoutParams({
+            warnUserSecondsBeforeAutoLogout,
+            returnToUrl: autoLogout_returnToUrl
+        });
+    }, [oidc, warnUserSecondsBeforeAutoLogout, autoLogout_returnToUrl]);
 
     useEffect(() => {
-        if (secondsLeft === undefined) {
-            if (documentTitleStatus.isOverridden) {
-                document.title = documentTitleStatus.actualTitle;
-            }
-            documentTitleStatus = { isOverridden: false };
+        const { unsubscribeFromAutoLogoutState } = oidc.subscribeToAutoLogoutState(setAutoLogoutState);
+
+        return unsubscribeFromAutoLogoutState;
+    }, [oidc]);
+
+    const { t, i18n } = useTranslation();
+
+    const { translations, formatSeconds } = useMemo(
+        () => getSessionExpirationWarningTranslations({ language: i18n.language }),
+        [i18n.language]
+    );
+
+    const { shouldDisplayWarning } = autoLogoutState;
+
+    const timeLeft = !autoLogoutState.shouldDisplayWarning
+        ? undefined
+        : t("sessionExpirationWarningTimeLeft", {
+              defaultValue: translations.timeLeft,
+              duration: formatSeconds(autoLogoutState.secondsLeftBeforeAutoLogout)
+          });
+
+    useEffect(() => {
+        if (!shouldDisplayWarning) {
             return;
         }
 
-        if (!documentTitleStatus.isOverridden) {
-            documentTitleStatus = {
-                isOverridden: true,
-                actualTitle: document.title
-            };
+        const actualTitle = document.title;
+
+        return () => {
+            document.title = actualTitle;
+        };
+    }, [shouldDisplayWarning]);
+
+    useEffect(() => {
+        if (timeLeft === undefined) {
+            return;
         }
 
-        document.title = `${secondsLeft} seconds left`;
-    }, [secondsLeft]);
+        // So that the countdown is visible even if the user is on another tab.
+        document.title = timeLeft;
+    }, [timeLeft]);
 
-    if (secondsLeft === undefined) {
+    if (!autoLogoutState.shouldDisplayWarning) {
         return null;
     }
 
+    const { resetAutoLogoutCountdown } = autoLogoutState;
+
     return (
-        <div
-            // Full screen overlay, blurred background
-            style={{
-                position: "fixed",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                backgroundColor: "rgba(0,0,0,0.5)",
-                backdropFilter: "blur(10px)",
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                zIndex: 1000
-            }}
+        <Modal
+            isOpen
+            variant={ModalVariant.small}
+            title={t("sessionExpirationWarningTitle", { defaultValue: translations.title })}
+            titleIconVariant="warning"
+            showClose={false}
+            onClose={resetAutoLogoutCountdown}
+            actions={[
+                <Button key="stay-signed-in" variant="primary" onClick={resetAutoLogoutCountdown}>
+                    {t("sessionExpirationWarningStaySignedIn", {
+                        defaultValue: translations.staySignedIn
+                    })}
+                </Button>
+            ]}
         >
-            <div
-                style={{
-                    backgroundColor: "#fff",
-                    color: "#111",
-                    padding: "24px 28px",
-                    borderRadius: 8,
-                    boxShadow: "0 12px 28px rgba(0, 0, 0, 0.35)",
-                    maxWidth: 420,
-                    width: "90%",
-                    textAlign: "center",
-                    lineHeight: 1.4
-                }}
-            >
-                <p style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Session expiring soon</p>
-                <p style={{ margin: "12px 0 0" }}>
-                    You will be signed out in <strong>{secondsLeft}</strong> seconds due to inactivity.
-                </p>
-                <p style={{ margin: "12px 0 0", fontSize: 13, opacity: 0.8 }}>
-                    Move your mouse or press any key to stay signed in.
-                </p>
-            </div>
-        </div>
+            <TextContent>
+                <Text dir="auto">
+                    {t("sessionExpirationWarningMessage", { defaultValue: translations.message })}
+                </Text>
+                <Text dir="auto">
+                    <strong>{timeLeft}</strong>
+                </Text>
+            </TextContent>
+        </Modal>
     );
 }
