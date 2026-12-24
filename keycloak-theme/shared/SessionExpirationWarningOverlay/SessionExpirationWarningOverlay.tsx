@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutoLogoutState } from "oidc-spa/client";
-import { Button, Modal, ModalVariant, Text, TextContent } from "./@patternfly/react-core";
-import { useEnvironment } from "./keycloak-ui-shared";
-import { getSessionExpirationWarningTranslations } from "./sessionExpirationWarningTranslations";
+import { Button, Modal, ModalVariant, Text, TextContent } from "../@patternfly/react-core";
+import { useEnvironment } from "../keycloak-ui-shared";
+import { getTranslations } from "./locales";
 
 export function SessionExpirationWarningOverlay(props: {
     warnUserSecondsBeforeAutoLogout: number;
@@ -46,7 +46,7 @@ export function SessionExpirationWarningOverlay(props: {
     const { t, i18n } = useTranslation();
 
     const { translations, formatSeconds } = useMemo(
-        () => getSessionExpirationWarningTranslations({ language: i18n.language }),
+        () => getTranslations({ language: i18n.language }),
         [i18n.language]
     );
 

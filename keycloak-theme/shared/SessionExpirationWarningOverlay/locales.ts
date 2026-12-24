@@ -319,7 +319,7 @@ function resolveLanguageTag(language: string | undefined): string {
     return FALLBACK_LANGUAGE_TAG;
 }
 
-export function getSessionExpirationWarningTranslations(params: { language: string | undefined }) {
+export function getTranslations(params: { language: string | undefined }) {
     const languageTag = resolveLanguageTag(params.language);
 
     return {
