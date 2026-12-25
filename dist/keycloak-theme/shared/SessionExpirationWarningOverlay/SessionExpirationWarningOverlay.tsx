@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AutoLogoutState } from "oidc-spa/client";
-import { Button, Modal, ModalVariant, Text, TextContent } from "../@patternfly/react-core";
+import { Modal, ModalVariant, Text, TextContent } from "../@patternfly/react-core";
 import { useEnvironment } from "../keycloak-ui-shared";
 import { getTranslations } from "./locales";
 
@@ -52,12 +52,11 @@ export function SessionExpirationWarningOverlay(props: {
 
     const { shouldDisplayWarning } = autoLogoutState;
 
-    const timeLeft = !autoLogoutState.shouldDisplayWarning
+    const title = t("sessionExpirationWarningTitle", { defaultValue: translations.title });
+
+    const duration = !autoLogoutState.shouldDisplayWarning
         ? undefined
-        : t("sessionExpirationWarningTimeLeft", {
-              defaultValue: translations.timeLeft,
-              duration: formatSeconds(autoLogoutState.secondsLeftBeforeAutoLogout)
-          });
+        : formatSeconds(autoLogoutState.secondsLeftBeforeAutoLogout);
 
     useEffect(() => {
         if (!shouldDisplayWarning) {
@@ -72,42 +71,47 @@ export function SessionExpirationWarningOverlay(props: {
     }, [shouldDisplayWarning]);
 
     useEffect(() => {
-        if (timeLeft === undefined) {
+        if (duration === undefined) {
             return;
         }
 
         // So that the countdown is visible even if the user is on another tab.
-        document.title = timeLeft;
-    }, [timeLeft]);
+        // The number comes first because browsers truncate the end of the titles.
+        document.title = `${duration} - ${title}`;
+    }, [duration, title]);
 
-    if (!autoLogoutState.shouldDisplayWarning) {
+    if (!shouldDisplayWarning) {
         return null;
     }
 
-    const { resetAutoLogoutCountdown } = autoLogoutState;
-
+    // NOTE: No button, any user activity resets the countdown and closes the modal.
     return (
         <Modal
             isOpen
             variant={ModalVariant.small}
-            title={t("sessionExpirationWarningTitle", { defaultValue: translations.title })}
+            title={title}
             titleIconVariant="warning"
             showClose={false}
-            onClose={resetAutoLogoutCountdown}
-            actions={[
-                <Button key="stay-signed-in" variant="primary" onClick={resetAutoLogoutCountdown}>
-                    {t("sessionExpirationWarningStaySignedIn", {
-                        defaultValue: translations.staySignedIn
-                    })}
-                </Button>
-            ]}
+            // The focus trap of the modal throws if there is nothing to focus.
+            tabIndex={0}
+            style={{ outline: "none" }}
         >
             <TextContent>
                 <Text dir="auto">
                     {t("sessionExpirationWarningMessage", { defaultValue: translations.message })}
                 </Text>
                 <Text dir="auto">
-                    <strong>{timeLeft}</strong>
+                    <strong>
+                        {t("sessionExpirationWarningTimeLeft", {
+                            defaultValue: translations.timeLeft,
+                            duration
+                        })}
+                    </strong>
+                </Text>
+                <Text dir="auto">
+                    {t("sessionExpirationWarningStaySignedIn", {
+                        defaultValue: translations.staySignedIn
+                    })}
                 </Text>
             </TextContent>
         </Modal>

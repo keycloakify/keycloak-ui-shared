@@ -38,7 +38,7 @@ export function SessionExpiredPage(props: {
                     titleText={t("sessionExpiredPageTitle", { defaultValue: translations.title })}
                     icon={<EmptyStateIcon icon={UserClockIcon} />}
                 />
-                <EmptyStateBody dir="auto">
+                <EmptyStateBody dir="auto" style={{ textWrap: "balance" }}>
                     {t("sessionExpiredPageMessage", { defaultValue: translations.message })}
                 </EmptyStateBody>
                 <EmptyStateFooter>
