@@ -329,7 +329,7 @@ import { isAmong } from "tsafe/isAmong";
                     return typeNames.includes(name);
                 })
             ),
-            "oidc-spa": "11.0.0-rc.26"
+            "oidc-spa": "11.0.0-rc.27"
         };
     })();
 

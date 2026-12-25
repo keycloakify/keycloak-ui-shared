@@ -21,7 +21,7 @@
     "@keycloak/keycloak-admin-client": "26.8.4",
     "@types/lodash-es": "^4.17.12",
     "@types/react": "^18.3.18",
-    "oidc-spa": "11.0.0-rc.26"
+    "oidc-spa": "11.0.0-rc.27"
   },
   "publishConfig": {
     "access": "public"
